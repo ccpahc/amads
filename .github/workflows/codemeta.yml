@@ -1,0 +1,56 @@
+name: CodeMeta
+
+# codemeta.json is generated from pyproject.toml by codemetapy
+# (https://codeberg.org/proycon/codemetapy), so the metadata only needs to be
+# kept up to date in one place. This workflow regenerates it and fails if the
+# committed copy is out of date. To update it after changing pyproject.toml:
+#
+#   pip install codemetapy==4.0.3
+#   codemetapy pyproject.toml > codemeta.json
+#
+# (pyproject.toml refers to README.md, so run it from the repository root.)
+# To have CI commit the updated file instead of failing, replace the last step
+# with one that commits codemeta.json, and give the job `contents: write`.
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "pyproject.toml"
+      - "codemeta.json"
+      - ".github/workflows/codemeta.yml"
+  pull_request:
+    paths:
+      - "pyproject.toml"
+      - "codemeta.json"
+      - ".github/workflows/codemeta.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codemeta:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+
+    - name: Install codemetapy
+      run: pip install codemetapy==4.0.3
+
+    - name: Regenerate codemeta.json from pyproject.toml
+      run: codemetapy --no-cache pyproject.toml > codemeta.json
+
+    - name: Check codemeta.json is up to date
+      run: |
+        if ! git diff --exit-code codemeta.json; then
+          echo "::error file=codemeta.json::codemeta.json is out of date with pyproject.toml. Regenerate it with: pip install codemetapy==4.0.3 && codemetapy pyproject.toml > codemeta.json"
+          exit 1
+        fi
